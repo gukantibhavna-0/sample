@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>Happy Birthday, Pradhitha!</title>
+		<style>
+			:root{
+				--bg:#0f1724;
+				--panel:#0b1220;
+				--accent:#ff7bb0;
+				--muted:#94a3b8;
+			}
+			*{box-sizing:border-box}
+			html,body{height:100%;margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,'Helvetica Neue',Arial;}
+			body{background:linear-gradient(180deg,#071025 0%, #071733 60%, #0f1724 100%);color:#fff;display:flex;align-items:center;justify-content:center;padding:24px}
+			.card{width:100%;max-width:980px;background:linear-gradient(180deg, rgba(255,255,255,0.03), rgba(255,255,255,0.01));border-radius:18px;padding:28px;box-shadow:0 10px 40px rgba(2,6,23,0.6);position:relative;overflow:hidden}
+			header{display:flex;align-items:center;gap:18px}
+			.logo{width:84px;height:84px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(135deg,#ff9ec9,#ffd28f);font-size:40px}
+			h1{margin:0;font-size:28px;line-height:1}
+			h2{margin:4px 0 0;color:var(--muted);font-weight:600}
+			.controls{margin-top:18px;display:flex;gap:12px;align-items:center}
+			input[type=text]{flex:1;padding:12px 14px;border-radius:10px;border:1px solid rgba(255,255,255,0.06);background:rgba(255,255,255,0.02);color:#fff;font-size:16px}
+			button{background:var(--accent);color:#0b1220;padding:12px 16px;border-radius:10px;border:none;font-weight:700;cursor:pointer}
+			button.secondary{background:transparent;border:1px solid rgba(255,255,255,0.06);color:var(--muted)}
+			.message-banner{margin-top:18px;padding:18px;border-radius:12px;background:linear-gradient(90deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));min-height:64px;display:flex;align-items:center;justify-content:center;font-size:20px}
+
+			/* Surprise layers */
+			.sky{position:fixed;inset:0;pointer-events:none;z-index:40}
+			.balloon{position:fixed;pointer-events:auto;z-index:60;user-select:none}
+			.balloon .ball{width:58px;height:70px;border-radius:60% 60% 55% 55%;display:grid;place-items:center;font-size:32px;color:white}
+			.string{width:2px;height:48px;background:rgba(255,255,255,0.08);margin:0 auto;border-radius:2px}
+			@keyframes floatUp{0%{transform:translate(-50%,0) rotate(-6deg)}50%{transform:translate(-50%,-30vh) rotate(6deg)}100%{transform:translate(-50%,-110vh) rotate(-3deg)} }
+			.float{animation:floatUp var(--dur) linear forwards;}
+
+			/* cats */
+			.cat{position:fixed;font-size:48px;pointer-events:auto;z-index:65}
+			.popAnim{animation:catPop var(--popDur) ease-out forwards}
+			@keyframes catPop{0%{transform:scale(0.6);opacity:0}40%{transform:scale(1.05);opacity:1}100%{transform:translateY(-80px) scale(0.8);opacity:0}}
+			@keyframes walkAcross{0%{transform:translateX(0)}100%{transform:translateX(120vw)} }
+
+			/* small particle styles */
+			.particle{position:absolute;border-radius:50%;pointer-events:none}
+
+			/* confetti canvas */
+			canvas.confetti{position:fixed;inset:0;z-index:80;pointer-events:none}
+
+			/* responsive */
+			@media (max-width:520px){.logo{width:64px;height:64px;font-size:30px}.card{padding:18px}h1{font-size:20px}}
+		</style>
+	</head>
+	<body>
+		<div class="card" role="main">
+			<header>
+				<div class="logo" aria-hidden>🎂</div>
+				<div>
+					<h1>Happy Birthday, Pradhitha!</h1>
+					<h2>May your day be full of surprises 🎉</h2>
+				</div>
+			</header>
+
+					<section class="controls" aria-label="Surprise controls">
+				<label for="msg" class="visually-hidden">Type your message</label>
+				<input id="msg" type="text" placeholder="Type a custom message for Pradhitha..." maxlength="160" />
+				<button id="surprise">Surprise!</button>
+						<button id="more" class="secondary">More Fun</button>
+						<button id="share" class="secondary">Share</button>
+			</section>
+
+			<div id="banner" class="message-banner" aria-live="polite">Click "Surprise!" to send your message and release balloons & cats.</div>
+
+					<div class="sky" id="sky" aria-hidden="true"></div>
+					<div id="cats" aria-hidden="true"></div>
+					<canvas class="confetti" id="confetti"></canvas>
+		</div>
+
+		<script>
+			// Simple helpers
+			const sky = document.getElementById('sky');
+			const cats = document.getElementById('cats');
+			const banner = document.getElementById('banner');
+			const input = document.getElementById('msg');
+			const surprise = document.getElementById('surprise');
+			const more = document.getElementById('more');
+			const confettiCanvas = document.getElementById('confetti');
+			const shareBtn = document.getElementById('share');
+
+			function rand(min,max){return Math.random()*(max-min)+min}
+
+			// WebAudio pop sound
+			const audioCtx = new (window.AudioContext||window.webkitAudioContext)();
+			function popTone(){
+				try{
+					const o = audioCtx.createOscillator();
+					const g = audioCtx.createGain();
+					o.type = 'sine'; o.frequency.value = rand(500,900);
+					g.gain.value = 0.0001;
+					o.connect(g); g.connect(audioCtx.destination);
+					const now = audioCtx.currentTime;
+					g.gain.setValueAtTime(0.0001, now);
+					g.gain.exponentialRampToValueAtTime(0.2, now+0.01);
+					g.gain.exponentialRampToValueAtTime(0.001, now+0.5);
+					o.start(now); o.stop(now+0.5);
+				}catch(e){ }
+			}
+
+			// Confetti engine (simple)
+			const confetti = confettiCanvas.getContext('2d');
+			function resizeCanvas(){confettiCanvas.width = window.innerWidth; confettiCanvas.height = window.innerHeight}
+			window.addEventListener('resize', resizeCanvas); resizeCanvas();
+			let confettiPieces = [];
+			function spawnConfetti(x,y,amount=30){
+				for(let i=0;i<amount;i++){
+					confettiPieces.push({x,y,vx:rand(-6,6),vy:rand(-10,-2),r:rand(4,9),col:`hsl(${Math.floor(rand(0,360))} 90% 60%)`,life:rand(60,160)});
+				}
+			}
+			function drawConfetti(){
+				confetti.clearRect(0,0,confettiCanvas.width,confettiCanvas.height);
+				for(let i=confettiPieces.length-1;i>=0;i--){
+					const p = confettiPieces[i];
+					p.x += p.vx; p.y += p.vy; p.vy += 0.25; p.life--;
+					confetti.fillStyle = p.col; confetti.beginPath(); confetti.ellipse(p.x,p.y,p.r,p.r*0.7,0,0,Math.PI*2); confetti.fill();
+					if(p.life<=0 || p.y>confettiCanvas.height+50) confettiPieces.splice(i,1);
+				}
+				requestAnimationFrame(drawConfetti);
+			}
+			requestAnimationFrame(drawConfetti);
+
+			// Balloon creation
+			const colors = ['#ff7bb0','#ffd28f','#9be7ff','#b9ffb7','#d4baff','#ffc6e0'];
+					function createBalloon(xPercent){
+						const wrap = document.createElement('div'); wrap.className='balloon';
+						const dur = rand(8,16);
+						// position the balloon randomly across the viewport (vw/vh)
+						const left = (typeof xPercent === 'number') ? xPercent : rand(2,98);
+						const top = rand(5,92);
+						wrap.style.left = left + 'vw';
+						wrap.style.top = top + 'vh';
+						wrap.style.setProperty('--dur', dur+'s');
+				const inner = document.createElement('div'); inner.className='ball'; inner.style.background = colors[Math.floor(rand(0,colors.length))]; inner.textContent='🎈';
+				const str = document.createElement('div'); str.className='string';
+				wrap.appendChild(inner); wrap.appendChild(str);
+				inner.addEventListener('click', (e)=>{ e.stopPropagation(); popBalloon(wrap); });
+						// start floating (translate up across viewport)
+						setTimeout(()=>{
+							inner.classList.add('float');
+							wrap.classList.add('float');
+							wrap.style.setProperty('--dur', dur+'s');
+						}, rand(50,450));
+				sky.appendChild(wrap);
+				// remove after animation
+						setTimeout(()=>{ if(wrap.parentElement) wrap.parentElement.removeChild(wrap); }, (dur+2)*1000);
+			}
+
+			function popBalloon(el){
+				const rect = el.getBoundingClientRect();
+				popTone(); spawnConfetti(rect.left+rect.width/2, rect.top+rect.height/2, 18);
+				// create particles
+				for(let i=0;i<14;i++){
+					const p = document.createElement('div'); p.className='particle';
+					const s = rand(6,14); p.style.width = s+'px'; p.style.height = s+'px'; p.style.left = (rect.left + rect.width/2)+'px'; p.style.top = (rect.top + rect.height/2)+'px';
+					p.style.background = colors[Math.floor(rand(0,colors.length))]; p.style.zIndex = 70; p.style.position='fixed';
+					document.body.appendChild(p);
+					const vx = rand(-6,6), vy = rand(-9,-2);
+					let life=60;
+					(function animate(){
+						if(life--<=0){ p.remove(); return; }
+						const cx = parseFloat(p.style.left) + vx; const cy = parseFloat(p.style.top) + vy + (60-life)*0.12;
+						p.style.left = cx + 'px'; p.style.top = cy + 'px'; p.style.opacity = Math.max(0, life/80);
+						requestAnimationFrame(animate);
+					})();
+				}
+				// remove balloon
+				el.remove();
+			}
+
+			// Cats: clickable cats that walk across and pop
+			const catEmojis = ['😺','🐱','😸','😻'];
+					function spawnCat(){
+						const el = document.createElement('div'); el.className='cat';
+						const dur = rand(1600,3200)/1000; // seconds
+						el.style.setProperty('--popDur', dur+'s');
+						// place cats randomly across the viewport
+						el.style.left = rand(4,94) + 'vw';
+						el.style.top = rand(6,86) + 'vh';
+						el.textContent = catEmojis[Math.floor(rand(0,catEmojis.length))];
+						el.classList.add('popAnim'); el.style.animationDuration = dur+'s';
+						el.addEventListener('click', ()=>{ popCat(el); });
+						cats.appendChild(el);
+						setTimeout(()=>{ if(el.parentElement) el.parentElement.removeChild(el); }, (dur*1000) + 900);
+					}
+			function popCat(el){
+				const rect = el.getBoundingClientRect(); popTone(); spawnConfetti(rect.left+rect.width/2, rect.top+rect.height/2, 28);
+				// cat-specific particles (little paws/hearts)
+				for(let i=0;i<12;i++){
+					const p = document.createElement('div'); p.className='particle'; p.style.position='fixed'; p.style.left = (rect.left + rect.width/2)+'px'; p.style.top = (rect.top + rect.height/2)+'px'; p.style.fontSize='18px'; p.style.width='auto'; p.style.height='auto'; p.textContent = ['💖','🐾'][Math.floor(rand(0,2))]; p.style.zIndex=90; document.body.appendChild(p);
+					const vx = rand(-5,5), vy = rand(-11,-3);
+					let life=60;
+					(function animate(){
+						if(life--<=0){ p.remove(); return; }
+						const cx = parseFloat(p.style.left) + vx; const cy = parseFloat(p.style.top) + vy + (60-life)*0.08;
+						p.style.left = cx + 'px'; p.style.top = cy + 'px'; p.style.opacity = Math.max(0, life/80);
+						requestAnimationFrame(animate);
+					})();
+				}
+				el.remove();
+			}
+
+			// user interactions
+					function releaseSurprise(message){
+				// show banner
+				banner.textContent = message || 'Happy Birthday, Pradhitha! 🎉';
+				// start confetti
+				spawnConfetti(window.innerWidth/2, window.innerHeight/3, 80);
+				// create balloons
+						for(let i=0;i<26;i++){ createBalloon(rand(2,98)); }
+						// spawn cats all over
+						for(let i=0;i<12;i++){ setTimeout(spawnCat, i*250 + rand(0,900)); }
+			}
+
+			surprise.addEventListener('click', ()=>{
+				// resume audio context for browsers that require user gesture
+				if(audioCtx.state === 'suspended') audioCtx.resume();
+				const text = input.value.trim();
+				const final = text ? text : `Happy Birthday, Pradhitha! 🎉`;
+				releaseSurprise(final);
+			});
+
+					// Share button: copy current URL with message encoded as ?msg=
+					shareBtn.addEventListener('click', async ()=>{
+						const text = input.value.trim();
+						const url = new URL(location.href);
+						if(text) url.searchParams.set('msg', text);
+						else url.searchParams.delete('msg');
+						try{
+							await navigator.clipboard.writeText(url.toString());
+							banner.textContent = 'Share link copied to clipboard!';
+							setTimeout(()=>{ banner.textContent = text || 'Click "Surprise!" to send your message and release balloons & cats.'; }, 2200);
+						}catch(e){
+							// fallback prompt
+							prompt('Copy this link to share:', url.toString());
+						}
+					});
+
+					// If a message is present in the query string, show it and auto-launch the surprise
+					(function checkShared(){
+						try{
+							const params = new URLSearchParams(location.search);
+							const shared = params.get('msg');
+							if(shared){
+								input.value = shared;
+								// small delay so page finishes rendering
+								setTimeout(()=>{ if(audioCtx.state === 'suspended') audioCtx.resume(); releaseSurprise(shared); }, 700);
+							}
+						}catch(e){ /* ignore */ }
+					})();
+
+			input.addEventListener('keydown', (e)=>{ if(e.key === 'Enter'){ surprise.click(); } });
+			more.addEventListener('click', ()=>{ // smaller additional fun
+				popTone(); spawnConfetti(rand(80,window.innerWidth-80),rand(80,window.innerHeight-160), 30); createBalloon(rand(2,98)); spawnCat();
+			});
+
+			// Accessibility: focus the input on load
+			window.addEventListener('load', ()=>{ input.focus(); });
+		</script>
+	</body>
+</html>
